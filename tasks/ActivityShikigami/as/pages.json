@@ -38,8 +38,8 @@
   {
     "itemName": "to_battle_main",
     "imageName": "as_to_battle_main.png",
-    "roiFront": "294,289,35,65",
-    "roiBack": "172,122,238,269",
+    "roiFront": "208,395,35,138",
+    "roiBack": "170,350,140,240",
     "method": "Template matching",
     "threshold": 0.8,
     "description": "进入主要的战斗界面"

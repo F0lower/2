@@ -10,8 +10,8 @@
   },
   {
     "itemName": "remain_ap",
-    "roiFront": "777,16,63,27",
-    "roiBack": "776,15,63,30",
+    "roiFront": "755,18,95,25",
+    "roiBack": "755,18,95,25",
     "mode": "Digit",
     "method": "Default",
     "keyword": "",
