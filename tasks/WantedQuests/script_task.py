@@ -114,7 +114,7 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
     def next_run(self):
         before_end: time = self.get_config().before_end
         if before_end == time(hour=0, minute=0, second=0):
-            self.set_next_run(task='WantedQuests', success=True, finish=True)
+            self.set_next_run(task='WantedQuests', success=True, finish=False)
             return
         time_delta = timedelta(hours=-before_end.hour, minutes=-before_end.minute, seconds=-before_end.second)
         now_datetime = datetime.now()

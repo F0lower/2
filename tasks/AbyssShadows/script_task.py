@@ -118,7 +118,7 @@ class ScriptTask(GeneralBattle, GameUi, SwitchSoul, AbyssShadowsAssets):
             raise TaskEnd
         
         # 等待可进攻时间  
-        self.device.stuck_record_add('BATTLE_STATUS_S')
+        self.device.stuck_record_add('PAUSE')
         # 集结中图片
         self.wait_until_disappear(self.I_WAIT_TO_START)
         self.device.stuck_record_clear()

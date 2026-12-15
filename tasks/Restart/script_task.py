@@ -1,13 +1,13 @@
 # This Python file uses the following encoding: utf-8
 # @author runhey
 # github https://github.com/runhey
-from datetime import datetime
+from datetime import datetime, time
 
+from module.base.timer import Timer
 from tasks.Restart.config_scheduler import Scheduler
 from tasks.Restart.login import LoginHandler
 from tasks.Restart.assets import RestartAssets
 from tasks.base_task import BaseTask, Time
-from datetime import datetime, time
 
 from module.logger import logger
 from module.exception import (TaskEnd,
@@ -47,6 +47,7 @@ class ScriptTask(LoginHandler):
 
     def app_restart(self):
         logger.hr('App restart')
+        self._courtyard_complete_clicked = False
         if self.device.is_desktop:
             if self.config.script.desktop.restart_when_window_exists:
                 self._desktop_restart_and_login()
@@ -60,10 +61,14 @@ class ScriptTask(LoginHandler):
             self.device.app_start()
             self.app_handle_login()
 
-        # self.config.task_delay(server_update=True)
+        # 仅在 Restart 登录成功后执行，避免切换账号、导航登录和登录重试重复挑战。
+        harvest = self.config.restart.harvest_config
+        if harvest.enable and harvest.enable_orochi_ten and self._courtyard_complete_clicked:
+            self._harvest_orochi_ten()
+
         self.set_next_run(task='Restart', success=True, finish=True, server=True)
         # 如果启用了定时领体力（每天 12-14、20-22 时内各有 20 体力）
-        if self.config.restart.harvest_config.enable_ap:
+        if harvest.enable and harvest.enable_ap:
             now = datetime.now()
             # 如果时间在00:00-12:00之间则设定时间为当日 12 时
             if now.time() < time(12, 0):
@@ -74,6 +79,52 @@ class ScriptTask(LoginHandler):
             # 如果时间在20:00-23:59之间则设定时间为次日 12 时
             else:
                 self.custom_next_run(task='Restart', custom_time=Time(12, 0), time_delta=1)
+
+    def _harvest_orochi_ten(self) -> None:
+        # 不调用御魂任务的 run()，避免循环刷取或改写御魂任务下次运行时间。
+        from tasks.GameUi.page import page_main
+        from tasks.Orochi.config import Layer
+        from tasks.Orochi.page import page_orochi
+        from tasks.Orochi.script_task import ScriptTask as OrochiTask
+        from tasks.GameUi.page import page_shikigami_records
+
+        logger.hr('Harvest Orochi 10')
+        battle = OrochiTask(config=self.config, device=self.device)
+        battle.goto_page(page_orochi, skip_first_screenshot=False)
+        try:
+            if not battle.check_layer(Layer.TEN):
+                logger.warning('Harvest: Orochi 10 not found, skip challenge')
+                return
+            harvest = self.config.restart.harvest_config
+            if harvest.orochi_ten_switch_soul_enable:
+                logger.info('Switch soul preset before harvest Orochi 10')
+                battle.goto_page(page_shikigami_records, skip_first_screenshot=False)
+                battle.run_switch_soul(harvest.orochi_ten_switch_group_team)
+                battle.goto_page(page_orochi, skip_first_screenshot=False)
+                if not battle.check_layer(Layer.TEN):
+                    logger.warning('Harvest: Orochi 10 not found after switching soul')
+                    return
+            config = self.config.orochi.general_battle_config
+            battle.check_lock(config.lock_team_enable)
+            if not battle.wait_until_appear(battle.I_OROCHI_FIRE, wait_time=5):
+                logger.warning('Harvest: challenge button not found, skip Orochi 10')
+                return
+            battle.click(battle.I_OROCHI_FIRE)
+            # 只点击一次。体力不足或点击未生效时，不进入无限战斗等待。
+            entry = Timer(15).start()
+            while not entry.reached():
+                battle.screenshot()
+                if (battle.is_in_prepare(False) or battle.is_in_real_battle(False)
+                        or battle.appear(battle.I_DISABLE_7DAYS_DIFF_SOUL)
+                        or battle.appear(battle.I_CONFIRM_CLOSE_DIFF_SOUL)):
+                    break
+            else:
+                logger.warning('Harvest: Orochi 10 did not start within 15s, skip')
+                return
+            won = battle.run_general_battle(config=config)
+            logger.info(f'Harvest Orochi 10 finished, win={won}')
+        finally:
+            battle.goto_page(page_main, skip_first_screenshot=False)
 
     def _desktop_start_and_login(self) -> None:
         """桌面模式：拉起客户端并登录，客户端窗口丢失时就地重拉，不把异常抛给调度器。

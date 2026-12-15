@@ -2,10 +2,10 @@
   {
     "itemName": "check_main",
     "imageName": "page_check_main.png",
-    "roiFront": "807,108,76,45",
-    "roiBack": "49,98,1033,74",
+    "roiFront": "143,118,80,70",
+    "roiBack": "90,70,280,220",
     "method": "Template matching",
-    "threshold": 0.95,
+    "threshold": 0.88,
     "description": "庭院标志"
   },
   {

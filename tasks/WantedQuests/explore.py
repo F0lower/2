@@ -87,22 +87,35 @@ class WQExplore(BaseExploration, HighLight):
                     if self.fire(self.I_BOSS_BATTLE_BUTTON):
                         logger.info(f'Boss battle, minions cnt {self.minions_cnt}')
                         _cnt_exploration += 1
+                        search_fail_cnt = 0
                         explore_only_boss = False
                     continue
                 # 小怪
                 if self.appear(self.TEMPLATE_GIF) and self.fire(self.TEMPLATE_GIF):
+                    search_fail_cnt = 0
                     explore_only_boss = False
                     logger.info(f'Fight, minions cnt {self.minions_cnt}')
                     continue
                 # 向后拉,寻找怪
                 if search_fail_timer.reached():
                     search_fail_timer.reset()
-                    if self._match_end.stable(self.device.image, refresh_after_stable=True):
+                    self.swipe(self.S_SWIPE_BACKGROUND_RIGHT, interval=3)
+                    search_fail_cnt += 1
+                    logger.info(f'No highlighted monster, exploration swipe {search_fail_cnt}/3')
+                    if search_fail_cnt < 3:
+                        continue
+
+                    # After three search swipes, leave the current exploration scene
+                    # even when the end marker is not recognized.
+                    self.screenshot()
+                    if self._match_end.match(self.device.image):
                         _cnt_exploration += 1
-                        self.quit_explore()
-                        continue
-                    if self.swipe(self.S_SWIPE_BACKGROUND_RIGHT, interval=3):
-                        continue
+                        logger.info('Exploration end marker found after three swipes')
+                    else:
+                        logger.warning('Exploration end marker not found after three swipes; exiting scene')
+                    search_fail_cnt = 0
+                    self.quit_explore()
+                    continue
                 if not search_fail_timer.started():
                     search_fail_timer.start()
             elif scene == Scene.BATTLE_PREPARE:

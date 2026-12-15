@@ -1,4 +1,16 @@
 {
+  "secret_monday_time": "周一运行时间",
+  "secret_monday_time_help": "达到目标层数或本周已通关后，安排到下周一此时运行，最早 08:00。进入失败或战败按失败间隔重试。",
+  "secret_layer_9_help": "关闭后最多挑战八层，十层开关也不生效。",
+  "secret_layer_10_help": "需同时开启挑战九层。关闭后最多挑战九层。",
+  "harvest_master_help": "登录后自动收取已勾选的奖励。关闭后同时停用定时领体力和收菜魂十挑战。",
+  "harvest_ap_help": "领取体力，并尝试在 12:00 和 20:00 安排重启。强制运行时间优先。",
+  "enable_guild_reward": "自动领取阴阳寮礼包",
+  "harvest_guild_reward_help": "重启收菜时，识别到阴阳寮礼包后自动点击领取。",
+  "enable_six_star": "自动选择每日六星御魂",
+  "harvest_six_star_help": "收菜时自动处理六星御魂选择框，包括庭院「一键完成」后弹出的选择框。",
+  "enable_orochi_ten": "一键完成后挑战一次魂十",
+  "harvest_orochi_ten_help": "仅当本轮收菜实际点击庭院事务的「一键完成」后，才会在收菜结束时单人挑战一次八岐大蛇十层。多次点击只打一次，失败不补刷。",
   "desktop": "桌面版设置",
   "desktop_enable_help": "开启此项则控制电脑上的阴阳师桌面版，窗口可以互相遮挡，但不能最小化。\n游戏用管理员启动时，OAS 也需要用管理员启动，否则会点不动。\n高分辨率屏幕需在游戏目录 bin\\onmyoji.exe 的 属性-兼容性-高DPI设置 中勾选“替代高DPI缩放行为”，否则点击位置会偏。",
   "game_path": "游戏安装目录",
@@ -60,6 +72,7 @@
   "costume_main_17": "玉岚狐庭",
   "check_true_orochi_enable": "是否在结束后检测真蛇",
   "check_true_orochi_enable_help": "开启后会在任务结束后检测是否出现真蛇, 若出现则自动拉起真蛇",
+  "find_true_orochi_help": "玩法页未识别到真蛇模块时，判定本周次数已用完，将原有“下一次运行时间”直接推后一周，不受此开关、成功间隔、失败间隔、强制运行时间和随机延迟影响。\n本周还有次数但未发现真蛇时，开启此项会单独挑战御魂十层，最多 10 次。仍未发现或未开启此项时，按失败间隔重试。真蛇战斗结束后按成功间隔调度。",
   "enable_book_auto": "自动选择",
   "enable_book_auto_help": "游戏内是否开启自动选择御魂",
   "earn_money": "获取樱灯饰",
@@ -172,5 +185,9 @@
   "green_mark_type": "绿标匹配方式",
   "green_mark_type_help": "按坐标点击指定绿标，或按式神名OCR 匹配后点击",
   "green_mark_name": "绿标式神名称",
-  "green_mark_name_help": "仅当绿标按式神名匹配时生效，填写目标式神名"
+  "green_mark_name_help": "仅当绿标按式神名匹配时生效，填写目标式神名",
+  "orochi_ten_switch_soul": "挑战魂十前切换御魂",
+  "orochi_ten_switch_soul_help": "启用后，使用下方配置的御魂分组和队伍；仅影响收菜后的一次魂十挑战。",
+  "orochi_ten_switch_soul_enable_help": "启用后，魂十挑战前按下方设置切换御魂分组和队伍。仅影响收菜后的一次魂十挑战。",
+  "orochi_ten_switch_group_team_help": "填写御魂分组和队伍序号，例如 1,1。"
 }

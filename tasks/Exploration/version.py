@@ -67,13 +67,16 @@ class HighLight(BaseTask, ExplorationAssets):
 
     @cached_property
     def TEMPLATE_GIF(self) -> HighlightGif:
-        return HighlightGif(
-            targets=[
-                self.I_LIGHT1, self.I_LIGHT2, self.I_LIGHT3, self.I_LIGHT4, self.I_LIGHT5,
-                self.I_LIGHT6, self.I_LIGHT7, self.I_LIGHT8, self.I_LIGHT9, self.I_LIGHT10,
-                self.I_LIGHT11, self.I_LIGHT12, self.I_LIGHT13, self.I_LIGHT14,
-            ],
-        )
+        targets = [
+            self.I_LIGHT1, self.I_LIGHT2, self.I_LIGHT3, self.I_LIGHT4, self.I_LIGHT5,
+            self.I_LIGHT6, self.I_LIGHT7, self.I_LIGHT8, self.I_LIGHT9, self.I_LIGHT10,
+            self.I_LIGHT11, self.I_LIGHT12, self.I_LIGHT13, self.I_LIGHT14,
+        ]
+        # Frames 4-14 use a placeholder ROI that only covers the upper-left
+        # corner. Search the same full exploration area used by the first frames.
+        for target in targets[3:]:
+            target.roi_back = self.I_LIGHT1.roi_back.copy()
+        return HighlightGif(targets=targets)
 
 
 if __name__ == '__main__':
