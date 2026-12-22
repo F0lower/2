@@ -5,11 +5,13 @@ from datetime import timedelta, datetime
 
 import random
 
+from module.atom.image import RuleImage
 from module.atom.ocr import RuleOcr
 from module.base.timer import Timer
 from module.exception import GameStuckError
 from module.server.i18n import I18n
 from tasks.BondlingFairyland.config import BondlingMode
+from tasks.Component.Costume.config import BattleType
 from tasks.Component.GeneralBattle.general_battle import GeneralBattle
 from tasks.BondlingFairyland.assets import BondlingFairylandAssets
 from tasks.BondlingFairyland.config_battle import BattleConfig
@@ -97,6 +99,18 @@ class BondlingBattle(GeneralBattle, BondlingFairylandAssets):
         """
         self.device.stuck_record_add('BATTLE_STATUS_S')
         self.device.click_record_clear()
+        # 仅当配置了非默认战斗主题（如藏金台阁）时才启用默认结束页兜底
+        if self.config.global_game.costume_config.costume_battle_type != BattleType.COSTUME_BATTLE_DEFAULT:
+            # 契灵结束页兜底模板：独立对象，不受战斗主题替换影响
+            I_BOND_END = RuleImage(
+                roi_front=(385, 47, 100, 100),
+                roi_back=(296, 33, 414, 224),
+                threshold=0.8,
+                method="Template matching",
+                file="./tasks/Component/GeneralBattle/gb/gb_win.png",
+            )
+        else:
+            I_BOND_END = None
         # 有时候 只会点击 获得奖励和开始战斗
         # 战斗过程 随机点击和滑动 防封
         logger.info("Start battle process")
@@ -126,7 +140,9 @@ class BondlingBattle(GeneralBattle, BondlingFairylandAssets):
             # 如果领奖励
             if self.appear(self.I_REWARD, threshold=0.6):
                 break
-            if self.appear_then_click(self.I_WIN, threshold=0.6):
+            if self.appear_then_click(self.I_WIN, threshold=0.6, interval=1):
+                continue
+            if I_BOND_END is not None and self.appear_then_click(I_BOND_END, threshold=0.6, interval=1.5):
                 continue
             if self.appear_then_click(self.I_BATTLE_SUCCESS, threshold=0.6, interval=1):
                 continue
@@ -147,7 +163,9 @@ class BondlingBattle(GeneralBattle, BondlingFairylandAssets):
             action_click = random.choice([self.C_REWARD_1, self.C_REWARD_2, self.C_REWARD_3])
             if self.appear_then_click(self.I_REWARD, action=action_click, interval=1.5):
                 continue
-            if self.appear_then_click(self.I_WIN, threshold=0.6):
+            if self.appear_then_click(self.I_WIN, threshold=0.6, interval=1):
+                continue
+            if I_BOND_END is not None and self.appear_then_click(I_BOND_END, threshold=0.6, interval=1.5):
                 continue
             if self.appear_then_click(self.I_BATTLE_SUCCESS, threshold=0.6, interval=1):
                 continue

@@ -2,6 +2,7 @@
 # @author runhey
 # github https://github.com/runhey
 import asyncio
+import re
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi import WebSocket, WebSocketDisconnect
@@ -12,6 +13,7 @@ from module.config.todo import BOARD_NAME
 from module.logger import logger
 from module.server.main_manager import mm
 from module.server.script_process import ScriptProcess, ScriptState
+from module.server.schedule_payload import build_schedule_payload
 
 from tasks.Component.config_base import TimeDelta
 
@@ -139,22 +141,32 @@ async def script_task(script_name: str, task: str, group: str, argument: str, ty
             case 'number':
                 value = float(value)
             case 'boolean':
-                if isinstance(value, str):
-                    logger.warning(f'[{script_name}] script argument {argument} value is string, try to convert to bool')
-                    if value.lower() in ['true', '1']:
+                if isinstance(value, bool):
+                    pass
+                elif isinstance(value, str):
+                    normalized = value.strip().lower()
+                    if normalized in ('true', '1'):
                         value = True
-                    elif value.lower() in ['false', '0']:
+                    elif normalized in ('false', '0'):
                         value = False
-                value = bool(value)
+                    else:
+                        raise ValueError('boolean must be true, false, 1, or 0')
+                elif value in (0, 1):
+                    value = bool(value)
+                else:
+                    raise ValueError('boolean must be true, false, 1, or 0')
             case 'string':
                 pass
             case 'date_time':
                 value = datetime.strptime(value, '%Y-%m-%d %H:%M:%S')
             case 'time_delta':
-                # strptime 是个好东西，但是不能解析00的天数
-                day = int(value[1])
-                date_time = datetime.strptime(value[3:], '%H:%M:%S')
-                value = TimeDelta(days=day, hours=date_time.hour, minutes=date_time.minute, seconds=date_time.second)
+                match = re.fullmatch(r'(\d{1,2}) (\d{2}):(\d{2}):(\d{2})', value)
+                if match is None:
+                    raise ValueError('time_delta must use DD HH:MM:SS')
+                days, hours, minutes, seconds = map(int, match.groups())
+                if hours > 23 or minutes > 59 or seconds > 59:
+                    raise ValueError('time_delta contains an out-of-range time')
+                value = TimeDelta(days=days, hours=hours, minutes=minutes, seconds=seconds)
             case 'time':
                 value = datetime.strptime(value, '%H:%M:%S').time()
             case _: pass
@@ -173,7 +185,9 @@ async def sync_next_run(script_name: str, task: str, target_dt: str):
     config.task_delay(task=task, success=True, target=target)
     script_process = mm.script_process[script_name]
     config.get_next()
-    await script_process.broadcast_state({"schedule": config.get_schedule_data()})
+    await script_process.broadcast_state(
+        {"schedule": build_schedule_payload(config, running=script_process.state != ScriptState.INACTIVE)}
+    )
     return True
 
 
@@ -216,12 +230,15 @@ async def websocket_endpoint(websocket: WebSocket, script_name: str):
         mm.script_process[script_name] = ScriptProcess(script_name)
     script_process = mm.script_process[script_name]
     await script_process.connect(websocket)
+    logger.info(f'[{script_name}] websocket connected')
 
     try:
         await script_process.send_json(websocket, {"state": script_process.state})
         config = mm.config_cache(script_name)
-        config.get_next()
-        await script_process.send_json(websocket, {"schedule": config.get_schedule_data()})
+        await script_process.send_json(
+            websocket,
+            {"schedule": build_schedule_payload(config, running=script_process.state != ScriptState.INACTIVE)},
+        )
 
         while True:
             # 初次进入，广播state schedule
@@ -230,8 +247,9 @@ async def websocket_endpoint(websocket: WebSocket, script_name: str):
                 await script_process.broadcast_state({"state": script_process.state})
             elif data == 'get_schedule':
                 config = mm.config_cache(script_name)
-                config.get_next()
-                await script_process.broadcast_state({"schedule": config.get_schedule_data()})
+                await script_process.broadcast_state(
+                    {"schedule": build_schedule_payload(config, running=script_process.state != ScriptState.INACTIVE)}
+                )
             elif data == 'start':
                 await script_process.start()
             elif data == 'stop':
