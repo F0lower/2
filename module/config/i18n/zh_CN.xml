@@ -178,6 +178,8 @@
 	<message><source>Exploration</source><translation>探索</translation></message>
 	<message><source>List Rule</source><translation>列表规则</translation></message>
 	<message><source>Activity Task</source><translation>限时活动</translation></message>
+	<message><source>Todo Task</source><translation>待办任务</translation></message>
+	<message><source>Todo</source><translation>待办任务</translation></message>
 	<message><source>ActivityShikigami</source><translation>当期式神爬塔</translation></message>
 	<message><source>Liver Emperor Exclusive</source><translation>肝帝专属</translation></message>
 	<message><source>BondlingFairyland</source><translation>契灵之境</translation></message>
@@ -492,6 +494,7 @@ mode_3策略是刷到五个契灵后开始结契，选择高级、中级盘来�
 	<message><source>Enable Mail</source><translation>邮件</translation></message>
 	<message><source>Enable Soul</source><translation>御魂或者觉醒加成</translation></message>
 	<message><source>Enable Ap</source><translation>体力</translation></message>
+	<message><source>orochi_ten_switch_soul_enable</source><translation>挑战魂十前切换御魂</translation></message>
 </context>	
 <context>
     <name>Args</name>
@@ -646,6 +649,8 @@ Refresh：直接刷新，如果刷新操作进入CD，将标记为失败并退�
 	<message><source>White Daruma Five</source><translation>五星奉为达摩</translation></message>
 	<message><source>White Daruma Four</source><translation>四星奉为达摩</translation></message>
 	<message><source>Bondlings</source><translation>契忆商店</translation></message>
+	<message><source>Auto Clear Contract Store After Bondling</source><translation>契灵任务结束后自动清空契忆商店</translation></message>
+	<message><source>auto_clear_bondling_store_help</source><translation>开启后，契灵任务结束时先尝试购买随机御魂（最多100个），再尝试购买鸣契石（最多10个），实际数量受库存和契忆余额限制</translation></message>
 	<message><source>random_soul_help</source><translation>可选[0~100]</translation></message>
 	<message><source>Bondling Stone</source><translation>鸣契石</translation></message>
 	<message><source>bondling_stone_help</source><translation>可选[0~10]</translation></message>

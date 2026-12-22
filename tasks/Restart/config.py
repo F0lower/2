@@ -30,6 +30,7 @@ class HarvestConfig(BaseModel):
     enable_six_star: bool = Field(default=True, title='自动选择每日六星御魂', description='harvest_six_star_help')
     enable_orochi_ten: bool = Field(default=False, title='一键完成后挑战一次魂十',
                                    description='harvest_orochi_ten_help')
+    orochi_ten_last_run_date: str = Field(default='')
     orochi_ten_switch_soul_enable: bool = Field(default=False, title='挑战魂十前切换御魂')
     orochi_ten_switch_group_team: str = Field(default='1,1', description='orochi_ten_switch_soul_help')
 

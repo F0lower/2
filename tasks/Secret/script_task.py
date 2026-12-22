@@ -279,7 +279,7 @@ class ScriptTask(GameUi, GeneralBattle, SwitchSoul, SecretAssets):
         monday = now.date() if today else now.date() + timedelta(days=7 - now.weekday())
         planned = datetime.combine(monday, self.config.secret.secret_config.secret_monday_time)
         target = max(planned, planned.replace(hour=8, minute=0, second=0, microsecond=0))
-        self.set_next_run(task='Secret', target=target, server=False)
+        self.set_next_run(task='Secret', target=target, server=False, todo_completed=not today)
 
     def check_time(self) -> None:
         now = datetime.now()

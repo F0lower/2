@@ -198,6 +198,7 @@ class ScriptTask(GeneralBattle, GameUi, SwitchSoul, AbyssShadowsAssets):
 
         # 设置下次运行时间
         if success:
+            self.todo_completed = True
             print("我要重新设置时间了")
             if today == 4:
                 # 周五推迟到周六

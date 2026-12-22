@@ -4,7 +4,7 @@
 import random
 import numpy as np
 from module.base.timer import Timer
-from module.exception import RequestHumanTakeover, GameTooManyClickError, GameStuckError
+from module.exception import GameTooManyClickError, GameStuckError
 from module.logger import logger
 from tasks.Restart.assets import RestartAssets
 from tasks.GameUi.assets import GameUiAssets
@@ -237,7 +237,8 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
         return login_success
 
     def app_handle_login(self) -> bool:
-        for attempt in range(2):
+        retry_count = 0
+        while True:
             self.device.stuck_record_clear()
             self.device.click_record_clear()
             try:
@@ -262,12 +263,10 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
                 except (GameTooManyClickError, GameStuckError) as e:
                     logger.warning(f'Harvest recovery interrupted: {e}')
                 logger.warning('Cannot recover courtyard after harvest')
-            if attempt == 0:
-                self.device.app_stop()
-                self.device.app_start()
-
-        logger.critical('Restart failed after two attempts, see login and harvest logs')
-        raise RequestHumanTakeover
+            retry_count += 1
+            logger.warning(f'Restarting game after failed login/harvest attempt {retry_count}')
+            self.device.app_stop()
+            self.device.app_start()
 
     def _recover_harvest(self) -> bool:
         # Re-identify the screen without repeating the failed yellow back button.
@@ -303,7 +302,10 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
         harvest = self.config.restart.harvest_config
         timer_harvest = Timer(5)  # 如果连续5秒没有发现任何奖励，退出
         yellow_clicks = 0
-        last_yellow = 0.0
+        yellow_clicked_at = None
+        yellow_frame = None
+        yellow_stable_since = 0.0
+        yellow_missing_since = None
         skip_default = False
         courtyard_affairs_done = False  # 庭院事务只执行一次
         while 1:
@@ -336,19 +338,37 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
                 timer_harvest.reset()
                 continue
             # 偶尔会进入其他页面
-            # 左上角的黄色关闭
+            # 加载时返回按钮可能持续显示或短暂消失。弹窗仍由上面的逻辑处理。
+            now = time.monotonic()
             if self.appear(self.I_LOGIN_YELLOW_CLOSE):
-                if time.monotonic() - last_yellow < 1.5:
-                    continue
+                yellow_missing_since = None
+                if yellow_clicked_at is not None:
+                    elapsed = now - yellow_clicked_at
+                    frame = self.device.image[120:690:8, 180:1210:8, :3].astype(np.int16)
+                    if yellow_frame is None or np.mean(np.abs(frame - yellow_frame) > 12) > 0.03:
+                        yellow_frame = frame
+                        yellow_stable_since = now
+                    # 页面仍在变化时延长等待，避免动画导致无限等待。
+                    if elapsed < 6 or (elapsed < 12 and now - yellow_stable_since < 1):
+                        continue
                 if yellow_clicks >= 3:
-                    raise GameStuckError('Yellow back button still visible after 3 clicks')
+                    raise GameStuckError('Yellow back button still visible after 3 attempts and loading waits')
                 self.click(self.I_LOGIN_YELLOW_CLOSE)
                 yellow_clicks += 1
-                last_yellow = time.monotonic()
+                yellow_clicked_at = time.monotonic()
+                yellow_frame = None
                 timer_harvest.reset()
-                logger.info('Close yellow close')
+                logger.info(f'Harvest: clicked yellow back {yellow_clicks}/3, waiting for page transition')
                 continue
-            yellow_clicks = 0
+            if yellow_clicked_at is not None:
+                if yellow_missing_since is None:
+                    yellow_missing_since = now
+                if now - yellow_missing_since < 0.8 and not self.appear(self.I_BUFF_1):
+                    continue
+                yellow_clicks = 0
+                yellow_clicked_at = None
+                yellow_missing_since = None
+                timer_harvest.reset()
             # 关闭宠物小屋
             if self.appear_then_click(self.I_HARVEST_BACK_PET_HOUSE, interval=0.6):
                 timer_harvest.reset()

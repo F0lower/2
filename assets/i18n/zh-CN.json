@@ -1,4 +1,9 @@
 {
+  "Todo Task": "待办任务",
+  "Todo": "日常与周常",
+  "todo_daily": "今日日常 · 总览与自动任务",
+  "todo_weekly": "本周周常 · 总览与自动任务",
+  "todo_summary": "完成统计",
   "secret_monday_time": "周一运行时间",
   "secret_monday_time_help": "达到目标层数或本周已通关后，安排到下周一此时运行，最早 08:00。进入失败或战败按失败间隔重试。",
   "secret_layer_9_help": "关闭后最多挑战八层，十层开关也不生效。",

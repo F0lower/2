@@ -63,8 +63,12 @@ class ScriptTask(LoginHandler):
 
         # 仅在 Restart 登录成功后执行，避免切换账号、导航登录和登录重试重复挑战。
         harvest = self.config.restart.harvest_config
+        today = datetime.now().date().isoformat()
         if harvest.enable and harvest.enable_orochi_ten and self._courtyard_complete_clicked:
-            self._harvest_orochi_ten()
+            if harvest.orochi_ten_last_run_date == today:
+                logger.info(f'Harvest: Orochi 10 already completed today ({today}), skip')
+            else:
+                self._harvest_orochi_ten()
 
         self.set_next_run(task='Restart', success=True, finish=True, server=True)
         # 如果启用了定时领体力（每天 12-14、20-22 时内各有 20 体力）
@@ -90,6 +94,18 @@ class ScriptTask(LoginHandler):
 
         logger.hr('Harvest Orochi 10')
         battle = OrochiTask(config=self.config, device=self.device)
+        completed = False
+        # 收菜后庭院主标记可能缺失，用卷轴入口和探索灯笼交叉确认。
+        courtyard = Timer(3).start()
+        while not courtyard.reached():
+            battle.screenshot()
+            if battle.appear(battle.I_CHECK_MAIN) or battle.appear(battle.I_CHECK_EXPLORATION):
+                break
+            if (battle.appear(battle.I_MAIN_GOTO_SHIKIGAMI_RECORDS)
+                    and battle.appear_then_click(battle.I_MAIN_GOTO_EXPLORATION)):
+                logger.info('Harvest: courtyard confirmed by scroll and exploration lantern')
+                battle.wait_until_appear(battle.I_CHECK_EXPLORATION, wait_time=8)
+                break
         battle.goto_page(page_orochi, skip_first_screenshot=False)
         try:
             if not battle.check_layer(Layer.TEN):
@@ -122,9 +138,34 @@ class ScriptTask(LoginHandler):
                 logger.warning('Harvest: Orochi 10 did not start within 15s, skip')
                 return
             won = battle.run_general_battle(config=config)
+            completed = True
             logger.info(f'Harvest Orochi 10 finished, win={won}')
+            # 御魂胜利结算后可能出现小小宠物的宝藏弹窗。
+            # 弹窗可能晚于战斗结算出现，先限时等待它稳定显示，避免首帧没出现就直接导航。
+            if battle.wait_until_appear(battle.I_PET_PRESENT, wait_time=8):
+                logger.info('Harvest: pet treasure popup detected')
+                pet_popup_timer = Timer(12).start()
+                pet_popup_clicks = 0
+                while not pet_popup_timer.reached():
+                    battle.screenshot()
+                    if not battle.appear(battle.I_PET_PRESENT):
+                        logger.info('Harvest: pet treasure popup closed')
+                        break
+                    if pet_popup_clicks >= 8:
+                        logger.warning('Harvest: pet treasure popup did not close after 8 clicks')
+                        break
+                    if battle.click(battle.C_WIN_3, interval=0.8):
+                        pet_popup_clicks += 1
+                        logger.info(f'Harvest: dismiss pet treasure popup {pet_popup_clicks}/8')
+            else:
+                logger.info('Harvest: no pet treasure popup appeared, continue to courtyard')
         finally:
             battle.goto_page(page_main, skip_first_screenshot=False)
+        if completed:
+            finished_date = datetime.now().date().isoformat()
+            self.config.model.restart.harvest_config.orochi_ten_last_run_date = finished_date
+            self.config.save()
+            logger.info(f'Harvest: recorded Orochi 10 completion date {finished_date}')
 
     def _desktop_start_and_login(self) -> None:
         """桌面模式：拉起客户端并登录，客户端窗口丢失时就地重拉，不把异常抛给调度器。

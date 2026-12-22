@@ -56,6 +56,8 @@ class Script:
         # Failure count of tasks
         # Key: str, task name, value: int, failure count
         self.failure_record = {}
+        # Completed SixRealms runs survive task retries caused by recoverable game errors.
+        self._six_realms_completed_runs = 0
         # 运行loop的线程
         self.loop_thread: Thread = None
         # 跨进程排队管理器（仅在 queue_mode=True 时初始化）
@@ -277,7 +279,11 @@ class Script:
                     "next_run": str(scheduler["next_run"])}
             key = self.config.model.type(key)
             result[key] = item
+        result['Todo'] = {'enable': False, 'next_run': '日常/周常完成情况'}
         return json.dumps(result)
+
+    def gui_todo_status(self) -> str:
+        return self.config.gui_todo_status()
 
     def _release_token_before_wait(func):
         @wraps(func)
@@ -599,6 +605,7 @@ class Script:
             self.instance_guard.release()
             return False
 
+        task_runner = None
         try:
             # A config reload or other scheduler interruption may make a due task
             # run before the planned preheat time. Never touch ADB while OAS knows
@@ -616,9 +623,22 @@ class Script:
             module_path = str(Path.cwd() / 'tasks' / command / (module_name+'.py'))
             logger.info(f'module_path: {module_path}, module_name: {module_name}')
             task_module = load_module(module_name, module_path)
-            with self.device.watch_static_screen():
-                task_module.ScriptTask(config=self.config, device=self.device).run()
+            task_runner = task_module.ScriptTask(config=self.config, device=self.device)
+            if command == 'SixRealms':
+                task_runner._completed_runs = self._six_realms_completed_runs
+            try:
+                with self.device.watch_static_screen():
+                    task_runner.run()
+            finally:
+                if command == 'SixRealms':
+                    self._six_realms_completed_runs = getattr(
+                        task_runner, '_completed_runs', self._six_realms_completed_runs)
         except TaskEnd:
+            if getattr(task_runner, 'todo_completed', False):
+                self.config.record_todo_completion(
+                    command, count=getattr(task_runner, 'todo_completion_count', 1))
+            if command == 'SixRealms':
+                self._six_realms_completed_runs = 0
             return True
         except GameNotRunningError as e:
             logger.warning(e)
@@ -755,36 +775,27 @@ class Script:
                                 "Please read the help text of the options.")
                 logger.critical("Possible reason #2: There is a problem with this task. "
                                 "Please contact developers or try to fix it yourself.")
-                restart_emulator = self.config.script.error.error_repeated
-                # 添加失败三次的推送通知
+                # 连续失败达到阈值后统一走模拟器重启流程，不在这里请求人工接管。
                 self.config.notifier.push(
                     title=f'{I18n.trans_zh_cn(task)}{task}',
-                    content=(
-                        f"<{self.config_name}> 任务连续失败三次，模拟器将在关闭 1 分钟后重启"
-                        if restart_emulator else
-                        f"<{self.config_name}> 任务连续失败三次，请上线查看"
-                    )
+                    content=f"<{self.config_name}> 任务连续失败三次，模拟器将在关闭 1 分钟后重启"
                 )
-                if restart_emulator:
-                    logger.warning('Repeated task failures reached 3; restart emulator in 60 seconds')
-                    stopped = self.device.emulator_stop()
-                    if not stopped:
-                        logger.warning('Could not confirm emulator shutdown; will still try restart after 60 seconds')
-                    self._emulator_down = True
-                    time.sleep(60)
-                    try:
-                        self._wake_emulator_if_needed()
-                    except Exception as e:
-                        logger.exception(f'Failed to restart emulator after repeated task failures: {e}')
-                        logger.critical('Request human takeover')
-                        exit(1)
-                    self.failure_record[task] = 0
-                    del_cached_property(self, 'config')
-                    logger.info('Emulator restarted after repeated task failures; continue scheduler')
-                    continue
-
-                logger.critical('Request human takeover')
-                exit(1)
+                logger.warning('Repeated task failures reached 3; restart emulator in 60 seconds')
+                stopped = self.device.emulator_stop()
+                if not stopped:
+                    logger.warning('Could not confirm emulator shutdown; will still try restart after 60 seconds')
+                self._emulator_down = True
+                time.sleep(60)
+                try:
+                    self._wake_emulator_if_needed()
+                except Exception as e:
+                    logger.exception(f'Failed to restart emulator after repeated task failures: {e}')
+                    logger.critical('Request human takeover')
+                    exit(1)
+                self.failure_record[task] = 0
+                del_cached_property(self, 'config')
+                logger.info('Emulator restarted after repeated task failures; continue scheduler')
+                continue
 
             if success:
                 del_cached_property(self, 'config')

@@ -195,7 +195,7 @@ class ScriptTask(OrochiScriptTask, TrueOrochiAssets):
         """
         interval = self.config.true_orochi.scheduler.success_interval if battle \
             else self.config.true_orochi.scheduler.failure_interval
-        self.set_next_run(task='TrueOrochi', target=self.start_time + interval)
+        self.set_next_run(task='TrueOrochi', target=self.start_time + interval, todo_completed=battle)
 
     def run_true_orochi(self) -> bool:
         pass
