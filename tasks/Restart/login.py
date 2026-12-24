@@ -3,8 +3,10 @@
 # github https://github.com/runhey
 import random
 import numpy as np
+from datetime import datetime
 from module.base.timer import Timer
-from module.exception import GameTooManyClickError, GameStuckError
+from module.config.utils import get_server_next_update, server_time_offset
+from module.exception import GameTooManyClickError, GameStuckError, TaskEnd
 from module.logger import logger
 from tasks.Restart.assets import RestartAssets
 from tasks.GameUi.assets import GameUiAssets
@@ -15,6 +17,7 @@ import time
 
 # 登录期间 MPay 弹窗「关掉又重弹」的容忍上限，超过说明回车已走不出去，交 Restart 重建
 DESKTOP_MPAY_CLOSE_LIMIT = 5
+DAILY_RESTART_LIMIT = 5
 
 
 class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
@@ -236,6 +239,38 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
 
         return login_success
 
+    def _daily_restart_count(self) -> tuple[str, int]:
+        server_day = (datetime.now() + server_time_offset()).date().isoformat()
+        state = self.config.model.daily_restart_state
+        if not isinstance(state, dict) or state.get('date') != server_day:
+            state = {'date': server_day, 'count': 0}
+            self.config.model.daily_restart_state = state
+        try:
+            count = max(0, int(state.get('count', 0)))
+        except (TypeError, ValueError):
+            count = 0
+        return server_day, count
+
+    def _record_daily_restart(self) -> tuple[str, int]:
+        server_day, count = self._daily_restart_count()
+        if count >= DAILY_RESTART_LIMIT:
+            self._defer_restart_until_tomorrow(server_day)
+        count += 1
+        self.config.model.daily_restart_state = {
+            'date': server_day,
+            'count': count,
+        }
+        return server_day, count
+
+    def _defer_restart_until_tomorrow(self, server_day: str) -> None:
+        next_retry = get_server_next_update('00:05')
+        self.set_next_run(task='Restart', target=next_retry, server=False)
+        logger.critical(
+            f'服务器日期 {server_day} 的游戏启动/重启次数已达上限 '
+            f'{DAILY_RESTART_LIMIT} 次，停止重启，下一次在 {next_retry:%Y-%m-%d %H:%M:%S} 重试'
+        )
+        raise TaskEnd('Daily restart limit reached')
+
     def app_handle_login(self) -> bool:
         retry_count = 0
         while True:
@@ -264,7 +299,11 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
                     logger.warning(f'Harvest recovery interrupted: {e}')
                 logger.warning('Cannot recover courtyard after harvest')
             retry_count += 1
-            logger.warning(f'Restarting game after failed login/harvest attempt {retry_count}')
+            _, daily_restart_count = self._record_daily_restart()
+            logger.warning(
+                f'Restarting game after failed login/harvest attempt {retry_count}; '
+                f'daily restart {daily_restart_count}/{DAILY_RESTART_LIMIT}'
+            )
             self.device.app_stop()
             self.device.app_start()
 

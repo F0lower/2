@@ -5,7 +5,7 @@ from datetime import datetime, time
 
 from module.base.timer import Timer
 from tasks.Restart.config_scheduler import Scheduler
-from tasks.Restart.login import LoginHandler
+from tasks.Restart.login import LoginHandler, DAILY_RESTART_LIMIT
 from tasks.Restart.assets import RestartAssets
 from tasks.base_task import BaseTask, Time
 
@@ -47,6 +47,10 @@ class ScriptTask(LoginHandler):
 
     def app_restart(self):
         logger.hr('App restart')
+        _, daily_restart_count = self._record_daily_restart()
+        logger.info(
+            f'今日游戏启动/重启次数 {daily_restart_count}/{DAILY_RESTART_LIMIT}'
+        )
         self._courtyard_complete_clicked = False
         if self.device.is_desktop:
             if self.config.script.desktop.restart_when_window_exists:

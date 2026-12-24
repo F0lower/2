@@ -88,6 +88,8 @@ class ConfigModel(ConfigBase):
     running_task: str = ''
     # Last successful scheduler completion per task, grouped by local day/week.
     todo_completion: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    # Persistent per-server-day count for game restarts.
+    daily_restart_state: Dict[str, Any] = Field(default_factory=dict)
     script: Script = Field(default_factory=Script)
     restart: Restart = Field(default_factory=Restart)
     global_game: GlobalGame = Field(default_factory=GlobalGame)
