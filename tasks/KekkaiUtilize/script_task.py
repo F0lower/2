@@ -33,6 +33,7 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
 
     def run(self):
         con = self.config.kekkai_utilize.utilize_config
+        self.todo_completion_count = 0
         self.goto_page(page_guild)
 
         # 进入寮结界
@@ -40,6 +41,8 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
         # 育成界面去蹭卡
         if con.utilize_enable:
             self.check_utilize_add()
+            if self.todo_completion_count:
+                logger.info(f'本次成功蹭卡 {self.todo_completion_count} 次')
 
         # 查看育成满级
         self.check_max_lv(con.shikigami_class)
@@ -50,8 +53,6 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
 
         # 收取寮资金和体力
         self.recive_guild_ap_or_assets(con.harvest_guild_max_times)
-        if not con.utilize_enable:
-            self.set_next_run(task='KekkaiUtilize', finish=True, success=True)
         raise TaskEnd
 
     def recive_guild_ap_or_assets(self, max_tries: int = 3):
@@ -68,12 +69,15 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
 
     def check_utilize_add(self):
         con = self.config.kekkai_utilize.utilize_config
+        self.todo_completion_count = 0
         while 1:
             self.utilize_add_count += 1
             if self.utilize_add_count >= 5:
                 logger.warning('没有合适可以蹭的卡, 5分钟后再次执行蹭卡')
                 self.push_notify(content=f"没有合适可以蹭的卡, 5分钟后再次执行蹭卡")
-                self.set_next_run(task='KekkaiUtilize', target=datetime.now() + timedelta(minutes=5))
+                self.set_next_run(task='KekkaiUtilize',
+                                  target=datetime.now() + timedelta(minutes=5),
+                                  todo_completed=self.todo_completion_count > 0)
                 return
 
             # 无论收不收到菜，都会进入看看至少看一眼时间还剩多少
@@ -93,12 +97,15 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
                 min_interval = con.min_run_interval
                 if min_interval and min_interval.total_seconds() > 0:
                     next_time = max(next_time, datetime.now() + min_interval)
-                self.set_next_run(task='KekkaiUtilize', target=next_time)
+                self.set_next_run(task='KekkaiUtilize', target=next_time,
+                                  todo_completed=self.todo_completion_count > 0)
                 return
             if not self.grown_goto_utilize():
                 logger.info('Utilize failed, exit')
             # 开始执行寄养
             if self.run_utilize(con.select_friend_list, con.shikigami_class, con.shikigami_order):
+                if getattr(self, '_last_utilize_succeeded', False):
+                    self.todo_completion_count += 1
                 # 退出寮结界
                 self.back_guild()
                 # 进入寮结界
@@ -429,6 +436,7 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
         :return:
         """
         logger.hr('Start utilize')
+        self._last_utilize_succeeded = False
         if self.first_utilize:
             self.swipe(self.S_U_END, interval=3)
             self.first_utilize = False
@@ -500,6 +508,7 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
         self.switch_shikigami_class(shikigami_class)
         # 上式神
         self.set_shikigami(shikigami_order, stop_image)
+        self._last_utilize_succeeded = True
         return True
 
     def _select_optimal_resource_card(self):
